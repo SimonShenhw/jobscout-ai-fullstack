@@ -48,6 +48,10 @@ services:
       - MODULE_A_URL=http://module-a:8000
       - AGENT2_URL=http://agent2:8081
       - AGENT_B_URL=http://agent-b:8083
+      # [ZH] 部署时在 .env 里设置 / [EN] Set these in .env when deploying
+      - API_KEY=${API_KEY:-}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+      - RATE_LIMIT=${RATE_LIMIT:-10/minute}
     depends_on:
       - agent1
       - agent2
@@ -65,6 +69,8 @@ services:
       - PIPELINE_URL=http://module-d:8082
       # Interview feedback calls Agent 2 directly
       - AGENT2_URL=http://agent2:8081
+      # Sent to Module D as X-API-Key
+      - API_KEY=${API_KEY:-}
     depends_on:
       - module-d
     restart: unless-stopped

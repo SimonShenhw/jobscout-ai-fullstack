@@ -3,6 +3,7 @@
 
 Run with: pytest tests/test_api_client.py -v
 """
+import importlib
 import sys
 import os
 from unittest.mock import patch, MagicMock
@@ -62,6 +63,21 @@ class TestRunPipeline:
         assert result["cost_of_living"][0]["affordability"] == "🟢 Comfortable"
 
 
+    @patch("api_client.requests.request")
+    def test_api_key_is_sent_when_set(self, mock_request, monkeypatch):
+        mock_request.return_value.json.return_value = {"jobs": []}
+        try:
+            for value, expected in [("expected", "expected"), ("", None)]:
+                monkeypatch.setenv("API_KEY", value)
+                importlib.reload(api_client)
+                assert api_client.run_pipeline("Boston", "AI", 1)["is_live"] is True
+                headers = mock_request.call_args.kwargs.get("headers") or {}
+                assert headers.get("X-API-Key") == expected
+        finally:
+            monkeypatch.undo()
+            importlib.reload(api_client)
+
+
 class TestGetInterviewFeedback:
     @patch("api_client.requests.post")
     def test_successful_feedback(self, mock_post):
@@ -110,3 +126,12 @@ class TestMockData:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_a_malformed_api_key_is_not_shown(monkeypatch):
+    # requests puts the header value in its error text, and the UI shows that text
+    monkeypatch.setattr(api_client, "API_KEY", "abc123\nsecretpart")
+    result = api_client.run_pipeline("Boston", "intern", 1)
+    assert result["status"] == "error"
+    assert "abc123" not in str(result)
+    assert "secretpart" not in str(result)

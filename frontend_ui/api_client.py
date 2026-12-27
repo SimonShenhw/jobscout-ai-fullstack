@@ -10,12 +10,16 @@ PIPELINE_URL = os.getenv("PIPELINE_URL", "http://127.0.0.1:8082")
 # [ZH] Agent 2 直连地址（用于面试反馈）/ [EN] Direct Agent 2 URL (for interview feedback)
 AGENT2_URL = os.getenv("AGENT2_URL", "http://127.0.0.1:8081")
 
+# [ZH] Module D 设了 API_KEY 时要带上 / [EN] Needed when Module D has API_KEY set
+API_KEY = os.getenv("API_KEY", "").strip()
+
 # [ZH] 重试设置 / [EN] Retry settings
 MAX_RETRIES = 3
 RETRY_DELAY = 2  # [ZH] 秒 / [EN] seconds
 
 
-def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30) -> dict:
+def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30,
+                        headers: dict | None = None) -> dict:
     """
     [ZH] 通用请求处理器，带重试逻辑和友好错误信息。
     [EN]
@@ -30,6 +34,7 @@ def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30)
                 url=url,
                 json=payload,
                 timeout=timeout,
+                headers=headers,
             )
             response.raise_for_status()
             return {"status": "success", "data": response.json()}
@@ -59,6 +64,11 @@ def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30)
                     continue
             else:
                 last_error = f"http_{status_code}"
+            break
+
+        except requests.exceptions.InvalidHeader:
+            # [ZH] 这个异常的文字里带着密钥，不能显示 / [EN] This error text contains the key
+            last_error = "API_KEY cannot be sent as a header"
             break
 
         except Exception as e:
@@ -99,6 +109,7 @@ def run_pipeline(location: str, keywords: str, num_results: int, resume_text: st
             "resume_text": resume_text,
         },
         timeout=180,
+        headers={"X-API-Key": API_KEY} if API_KEY else None,
     )
 
     if result["status"] == "success":
