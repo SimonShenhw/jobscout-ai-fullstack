@@ -74,6 +74,7 @@ Module D orchestrates the full pipeline: **Agent 1** runs first, then **Module A
    ```bash
    cd module_a_vectordb
    python build_db.py
+   cd ..
    ```
 
 4. (Windows + Python 3.14 only) Fix aiohttp DNS issue:
@@ -81,14 +82,16 @@ Module D orchestrates the full pipeline: **Agent 1** runs first, then **Module A
    pip uninstall aiodns -y
    ```
 
-5. Double-click `run_all.bat` or start services manually:
-   ```bash
-   cd agent1_scout && python main.py        # port 8080
-   cd agent2_questions && python workflow.py # port 8081
-   cd module_a_vectordb && uvicorn main:app --port 8000
-   cd module_d_langgraph && python master_graph.py  # port 8082
-   cd frontend_ui && streamlit run app.py   # port 8501
-   ```
+5. Double-click `run_all.bat`, or start the services by hand: open one terminal per service, `cd` from the project root into its folder, and run the command.
+
+   | Folder | Command | Port |
+   |---|---|---|
+   | `agent1_scout` | `python main.py` | 8080 |
+   | `agent2_questions` | `python workflow.py` | 8081 |
+   | `agent_b_cost` | `python main.py` | 8083 |
+   | `module_a_vectordb` | `uvicorn main:app --port 8000` | 8000 |
+   | `module_d_langgraph` | `python master_graph.py` | 8082 |
+   | `frontend_ui` | `streamlit run app.py` | 8501 |
 
 6. Open http://localhost:8501
 
@@ -278,6 +281,7 @@ Module D 编排完整流水线：**Agent 1** 先执行搜索，随后 **Module A
    ```bash
    cd module_a_vectordb
    python build_db.py
+   cd ..
    ```
 
 4. （仅 Windows + Python 3.14）修复 aiohttp DNS 问题：
@@ -285,14 +289,16 @@ Module D 编排完整流水线：**Agent 1** 先执行搜索，随后 **Module A
    pip uninstall aiodns -y
    ```
 
-5. 双击 `run_all.bat` 或手动启动各服务：
-   ```bash
-   cd agent1_scout && python main.py        # 端口 8080
-   cd agent2_questions && python workflow.py # 端口 8081
-   cd module_a_vectordb && uvicorn main:app --port 8000
-   cd module_d_langgraph && python master_graph.py  # 端口 8082
-   cd frontend_ui && streamlit run app.py   # 端口 8501
-   ```
+5. 双击 `run_all.bat`，或者手动启动：每个服务开一个终端，从项目根目录 `cd` 进对应的文件夹，再运行命令。
+
+   | 文件夹 | 命令 | 端口 |
+   |---|---|---|
+   | `agent1_scout` | `python main.py` | 8080 |
+   | `agent2_questions` | `python workflow.py` | 8081 |
+   | `agent_b_cost` | `python main.py` | 8083 |
+   | `module_a_vectordb` | `uvicorn main:app --port 8000` | 8000 |
+   | `module_d_langgraph` | `python master_graph.py` | 8082 |
+   | `frontend_ui` | `streamlit run app.py` | 8501 |
 
 6. 打开 http://localhost:8501
 
