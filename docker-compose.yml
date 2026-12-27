@@ -63,6 +63,8 @@ services:
     environment:
       # Frontend calls Module D orchestrator
       - PIPELINE_URL=http://module-d:8082
+      # Interview feedback calls Agent 2 directly
+      - AGENT2_URL=http://agent2:8081
     depends_on:
       - module-d
     restart: unless-stopped
