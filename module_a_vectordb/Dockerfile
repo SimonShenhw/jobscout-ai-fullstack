@@ -10,6 +10,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends build-essential && \
     rm -rf /var/lib/apt/lists/*
 
+# [ZH] 先装 CPU 版 PyTorch，免得带进几个 GB 的 CUDA 库 / [EN] CPU build of PyTorch first, to avoid several GB of CUDA libraries
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
 # [ZH] 安装 Python 依赖 / [EN] Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
