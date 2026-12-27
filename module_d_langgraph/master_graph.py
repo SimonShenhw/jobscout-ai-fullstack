@@ -401,20 +401,22 @@ async def health():
     summary="Run the full job scout → resume tips → interview prep pipeline",
 )
 @limiter.limit(_rate_limit)
-async def run_pipeline(request: PipelineRequest, http_request: Request, _: None = None):
+# [ZH] slowapi 按名字找 HTTP 请求，这个参数必须叫 request
+# [EN] slowapi finds the HTTP request by name: this parameter must be called `request`
+async def run_pipeline(payload: PipelineRequest, request: Request, _: None = None):
     # [ZH] 鉴权（如果配置了 API_KEY）/ [EN] Verify API key if configured
-    await verify_api_key(http_request.headers.get("x-api-key"))
+    await verify_api_key(request.headers.get("x-api-key"))
     """
     [ZH] 执行完整流水线：搜索岗位 → 检索简历建议 → 生成面试题
     [EN] Execute the full pipeline: scout jobs → retrieve tips → generate questions
     """
-    logger.info(f"Pipeline invoked: keywords='{request.keywords}', location='{request.location}'")
+    logger.info(f"Pipeline invoked: keywords='{payload.keywords}', location='{payload.location}'")
 
     initial_state: PipelineState = {
-        "keywords": request.keywords,
-        "location": request.location,
-        "num_results": request.num_results,
-        "resume_text": request.resume_text,
+        "keywords": payload.keywords,
+        "location": payload.location,
+        "num_results": payload.num_results,
+        "resume_text": payload.resume_text,
         "jobs": [],
         "resume_tips": [],
         "interview_prep": [],
