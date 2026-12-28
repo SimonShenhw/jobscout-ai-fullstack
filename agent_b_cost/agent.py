@@ -119,7 +119,7 @@ async def evaluate_job(job_title: str, location: str, estimated_salary: str) -> 
         default = get_default_salary(job_title)
         monthly_salary_min = default["monthly_min"]
         monthly_salary_max = default["monthly_max"]
-        salary_note = "Salary not listed. Showing market average for this role."
+        salary_note = "No clear salary listed. Showing market average for this role."
     else:
         monthly_salary_min = salary_data["min"]
         monthly_salary_max = salary_data["max"]
