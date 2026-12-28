@@ -3,10 +3,12 @@
 
 Run with: pytest tests/test_run_pipeline_endpoint.py -v
 """
+import asyncio
 import os
 import sys
 
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "module_d_langgraph"))
@@ -36,6 +38,38 @@ def test_search_returns_jobs(client):
     response = client.post(URL, json=SEARCH)
     assert response.status_code == 200
     assert response.json()["jobs"] == [SEARCH]
+
+
+@pytest.mark.parametrize("scout_fails", [False, True])
+def test_graph_keeps_each_error_once(monkeypatch, scout_fails):
+    jobs = [{"company": "X", "job_title": "Intern"}]
+
+    async def post(self, url, **kwargs):
+        if url.endswith("/scout") and not scout_fails:
+            return httpx.Response(200, json={"jobs": jobs}, request=httpx.Request("POST", url))
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    result = asyncio.run(master_graph.pipeline.ainvoke({**SEARCH, "errors": ["prior"]}))
+    assert result["jobs"] == ([] if scout_fails else jobs)
+    expected = "Agent 1 (scout_jobs)" if scout_fails else "Agent 2 (generate_questions)"
+    assert sorted(result["errors"]) == sorted([
+        "prior", "Module A (retrieve_tips) failed: offline", f"{expected} failed: offline",
+    ])
+    if scout_fails:
+        update = asyncio.run(master_graph.scout_jobs({**SEARCH, "errors": ["prior"]}))
+        assert update["errors"] == ["Agent 1 (scout_jobs) failed: offline"]
+
+
+def test_evaluate_cost_keeps_notes(monkeypatch):
+    notes = {"city_note": "Using Boston", "salary_note": "Using market average"}
+
+    async def post(self, url, **kwargs):
+        return httpx.Response(200, json={"notes": notes}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    result = asyncio.run(master_graph.evaluate_cost({"jobs": [{"job_title": "Intern"}]}))
+    assert result["cost_of_living"][0].get("notes") == notes
 
 
 def test_api_key_is_still_checked(client, monkeypatch):

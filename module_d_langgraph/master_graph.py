@@ -19,7 +19,8 @@ import json
 import uuid
 import asyncio
 import logging
-from typing import List, Optional, TypedDict, Any
+import operator
+from typing import Annotated, List, Optional, TypedDict, Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Header, Request
@@ -122,7 +123,7 @@ class PipelineState(TypedDict):
     resume_tips: list
     interview_prep: list
     cost_of_living: list
-    errors: list
+    errors: Annotated[list, operator.add]
 
 
 # ==================================================
@@ -153,7 +154,7 @@ async def scout_jobs(state: PipelineState) -> dict:
     except Exception as e:
         error_msg = f"Agent 1 (scout_jobs) failed: {e}"
         logger.error(error_msg)
-        return {"jobs": [], "errors": state.get("errors", []) + [error_msg]}
+        return {"jobs": [], "errors": [error_msg]}
 
 
 async def retrieve_tips(state: PipelineState) -> dict:
@@ -189,7 +190,7 @@ async def retrieve_tips(state: PipelineState) -> dict:
     except Exception as e:
         error_msg = f"Module A (retrieve_tips) failed: {e}"
         logger.error(error_msg)
-        return {"resume_tips": [], "errors": state.get("errors", []) + [error_msg]}
+        return {"resume_tips": [], "errors": [error_msg]}
 
 
 async def generate_questions(state: PipelineState) -> dict:
@@ -226,7 +227,7 @@ async def generate_questions(state: PipelineState) -> dict:
     except Exception as e:
         error_msg = f"Agent 2 (generate_questions) failed: {e}"
         logger.error(error_msg)
-        return {"interview_prep": [], "errors": state.get("errors", []) + [error_msg]}
+        return {"interview_prep": [], "errors": [error_msg]}
 
 
 async def evaluate_cost(state: PipelineState) -> dict:
@@ -263,6 +264,7 @@ async def evaluate_cost(state: PipelineState) -> dict:
                 "monthly_cost_range": data.get("monthly_cost_range", ""),
                 "monthly_surplus_range": data.get("monthly_surplus_range", ""),
                 "ai_comment": data.get("ai_comment", ""),
+                "notes": data.get("notes") or {},
             }
         except Exception as e:
             logger.warning(f"[Node: evaluate_cost] Failed for {job.get('job_title', '?')}: {e}")
@@ -285,7 +287,7 @@ async def evaluate_cost(state: PipelineState) -> dict:
     except Exception as e:
         error_msg = f"Agent B (evaluate_cost) failed: {e}"
         logger.error(error_msg)
-        return {"cost_of_living": [], "errors": state.get("errors", []) + [error_msg]}
+        return {"cost_of_living": [], "errors": [error_msg]}
 
 
 async def merge_results(state: PipelineState) -> dict:
