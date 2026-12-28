@@ -2,6 +2,8 @@
 [ZH] 侧边栏组件（用户输入 + 简历上传）
 [EN] Sidebar component (user inputs + resume upload)
 """
+from io import BytesIO
+
 import streamlit as st
 from PyPDF2 import PdfReader
 
@@ -49,7 +51,6 @@ def render_sidebar() -> tuple[str, str, int, bool]:
             "🔍  Scout Jobs", use_container_width=True, type="primary"
         )
 
-        _show_connection_status()
         _show_footer()
 
     return location, keywords, num_results, scout_button
@@ -63,18 +64,19 @@ def _handle_resume_upload() -> None:
         help="Upload your resume to get personalized interview questions",
     )
 
+    st.session_state.resume_text = ""
     if uploaded_file is None:
         return
 
     try:
         if uploaded_file.type == "text/plain":
-            st.session_state.resume_text = uploaded_file.read().decode("utf-8")
+            text = uploaded_file.getvalue().decode("utf-8")
         else:
-            reader = PdfReader(uploaded_file)
+            reader = PdfReader(BytesIO(uploaded_file.getvalue()))
             text = ""
             for page in reader.pages:
                 text += page.extract_text() or ""
-            st.session_state.resume_text = text.strip()
+        st.session_state.resume_text = text.strip()
 
         if st.session_state.resume_text:
             st.success(f"✅ {uploaded_file.name}")

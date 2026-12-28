@@ -39,12 +39,14 @@ def _render_question(idx: int, q: dict | str) -> None:
     )
 
 
-def _find_prep_for_job(interview_prep: list, job: dict) -> dict | None:
+def _find_prep_for_job(interview_prep: list, job: dict, occurrence: int = 0) -> dict | None:
     """[ZH] 查找指定岗位的面试题 / [EN] Find prep matching the given job."""
     for prep in interview_prep:
         if (prep.get("company") == job.get("company")
                 and prep.get("job_title") == job.get("job_title")):
-            return prep
+            if occurrence == 0:
+                return prep
+            occurrence -= 1
     return None
 
 
@@ -52,13 +54,18 @@ def render_interview_panel(jobs: list, interview_prep: list) -> None:
     """[ZH] 渲染面试准备面板 / [EN] Render the interview prep panel."""
     st.markdown("## 🎤 Interview Prep")
 
-    job_options = [f"{j.get('company', '')} — {j.get('job_title', '')}" for j in jobs]
-    selected = st.selectbox(
-        "Select a job to practice for:", job_options, label_visibility="collapsed"
+    selected_index = st.selectbox(
+        "Select a job to practice for:", range(len(jobs)), key="practice_job",
+        format_func=lambda i: f"{i + 1}. {jobs[i].get('company', '')} — {jobs[i].get('job_title', '')}",
+        label_visibility="collapsed",
     )
-    selected_index = job_options.index(selected)
     sel = jobs[selected_index]
     st.session_state.selected_job = sel
+    switched = st.session_state.get("chat_job_index") != selected_index
+    if switched:
+        st.session_state.chat_job_index = selected_index
+        st.session_state.question_index = 0
+        st.session_state.chat_history = []
 
     # [ZH] 显示选中岗位上下文 / [EN] Show selected job context
     st.markdown(
@@ -70,7 +77,12 @@ def render_interview_panel(jobs: list, interview_prep: list) -> None:
         unsafe_allow_html=True,
     )
 
-    prep_for_job = _find_prep_for_job(interview_prep, sel)
+    occurrence = sum(
+        job.get("company") == sel.get("company") and job.get("job_title") == sel.get("job_title")
+        for job in jobs[:selected_index]
+    )
+    prep_for_job = _find_prep_for_job(interview_prep, sel, occurrence)
+    questions = (prep_for_job or {}).get("questions") or []
 
     if prep_for_job:
         # [ZH] 候选人亮点 / [EN] Candidate highlights
@@ -81,28 +93,23 @@ def render_interview_panel(jobs: list, interview_prep: list) -> None:
                 st.markdown(f"- {h}")
 
         # [ZH] 完整面试题 / [EN] Full interview questions
-        questions = prep_for_job.get("questions", [])
         if questions:
             st.markdown("**Interview Questions:**")
             for idx, q in enumerate(questions, 1):
                 _render_question(idx, q)
 
-            # [ZH] 把问题填进聊天历史（仅首次）/ [EN] Populate chat once
-            if not st.session_state.chat_history:
-                for q in questions:
-                    text = q.get("question", str(q)) if isinstance(q, dict) else str(q)
-                    st.session_state.chat_history.append(
-                        {"role": "assistant", "content": text}
-                    )
-    else:
-        st.info("💡 Interview questions will appear here after running the pipeline.")
+    if not questions:
+        st.info("No questions were generated for this job. Try searching again.")
+        return
 
     # [ZH] 聊天界面 / [EN] Chat interface
-    if st.session_state.chat_history:
-        _render_chat(sel)
+    texts = [q.get("question", str(q)) if isinstance(q, dict) else str(q) for q in questions]
+    if not st.session_state.chat_history:
+        st.session_state.chat_history.append({"role": "assistant", "content": texts[0]})
+    _render_chat(sel, texts, switched)
 
 
-def _render_chat(selected_job: dict) -> None:
+def _render_chat(selected_job: dict, questions: list, switched: bool) -> None:
     """[ZH] 渲染聊天界面 / [EN] Render the chat interface."""
     st.markdown("## 💬 Interview Chat")
     st.caption("Answer the questions below to practice for your interview.")
@@ -114,29 +121,33 @@ def _render_chat(selected_job: dict) -> None:
         ):
             st.write(msg["content"])
 
-    user_answer = st.chat_input("Type your answer here...")
-    if user_answer:
+    index = st.session_state.question_index
+    done = index >= len(questions)
+    # [ZH] 答完也留着输入框，撤掉它页面会跳回顶部
+    # [EN] Keep the box after the last answer. Removing it makes the page jump to the top.
+    user_answer = st.chat_input("Type your answer here...", disabled=done)
+    # [ZH] 跟换岗位一起到的答案是答上一个岗位的，不评
+    # [EN] An answer that arrives together with a job switch was for the previous job.
+    if user_answer and not done and not switched:
         st.session_state.chat_history.append(
             {"role": "user", "content": user_answer}
         )
 
-        # [ZH] 找到正在回答的问题 / [EN] Find the question being answered
-        current_question = ""
-        for msg in reversed(st.session_state.chat_history[:-1]):
-            if msg["role"] == "assistant":
-                current_question = msg["content"]
-                break
-
         with st.spinner("🤔 Analyzing your answer..."):
             feedback = get_interview_feedback(
-                question=current_question,
+                question=questions[index],
                 answer=user_answer,
                 job_title=selected_job.get("job_title", ""),
                 company=selected_job.get("company", ""),
             )
 
-        score = feedback.get("score", 0)
+        score = feedback.get("score")
         feedback_text = feedback.get("feedback", "")
+        if feedback.get("status") != "success" or score is None:
+            st.session_state.chat_history.append({"role": "assistant", "content": feedback_text})
+            st.rerun()
+            return
+
         score_emoji = "🌟" if score >= 8 else "👍" if score >= 6 else "💡"
 
         st.session_state.chat_history.append(
@@ -145,4 +156,8 @@ def _render_chat(selected_job: dict) -> None:
                 "content": f"{score_emoji} **Score: {score}/10**\n\n{feedback_text}",
             }
         )
+        index += 1
+        st.session_state.question_index = index
+        next_message = questions[index] if index < len(questions) else "Interview complete!"
+        st.session_state.chat_history.append({"role": "assistant", "content": next_message})
         st.rerun()

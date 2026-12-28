@@ -6,6 +6,7 @@ import os
 import streamlit as st
 
 from api_client import run_pipeline
+from components.sidebar import _show_connection_status
 from components import (
     render_job_card,
     render_resume_tips,
@@ -36,7 +37,7 @@ with open(_css_path, encoding="utf-8") as f:
 # ==============================================
 # [ZH] 初始化 session state / [EN] Initialize session state
 # ==============================================
-def _init_state() -> None:
+def _init_state(reset: bool = False) -> None:
     defaults = {
         "jobs": [],
         "selected_job": None,
@@ -44,11 +45,13 @@ def _init_state() -> None:
         "resume_tips": [],
         "cost_of_living": [],
         "chat_history": [],
+        "chat_job_index": None,
+        "question_index": 0,
         "resume_text": "",
         "is_live": False,
     }
     for key, value in defaults.items():
-        if key not in st.session_state:
+        if key not in st.session_state or (reset and key != "resume_text"):
             st.session_state[key] = value
 
 
@@ -75,6 +78,8 @@ st.markdown(
 # ==============================================
 def _run_pipeline_with_progress() -> None:
     """[ZH] 跑流水线并展示分步进度 / [EN] Run pipeline with stepwise progress."""
+    _init_state(reset=True)
+    st.session_state.pop("practice_job", None)
     progress_placeholder = st.empty()
     with progress_placeholder.container():
         with st.status("🔍 Running A2A pipeline...", expanded=True) as status:
@@ -86,17 +91,15 @@ def _run_pipeline_with_progress() -> None:
             status.update(label="✅ Pipeline complete!", state="complete", expanded=False)
     progress_placeholder.empty()
 
+    for err in result.get("errors", []):
+        st.warning(f"⚠️ {err}")
+
     if result["status"] == "success" and result["jobs"]:
         st.session_state.jobs = result["jobs"]
         st.session_state.resume_tips = result.get("resume_tips", [])
         st.session_state.interview_prep = result.get("interview_prep", [])
         st.session_state.cost_of_living = result.get("cost_of_living", [])
         st.session_state.is_live = result.get("is_live", False)
-        st.session_state.selected_job = None
-        st.session_state.chat_history = []
-
-        for err in result.get("errors", []):
-            st.warning(f"⚠️ {err}")
 
         if not result.get("is_live"):
             st.info("ℹ️ Server is not available yet — showing demo data.")
@@ -113,6 +116,9 @@ if scout_button:
         st.warning("⚠️ Please enter at least one keyword.")
     else:
         _run_pipeline_with_progress()
+
+with st.sidebar:
+    _show_connection_status()
 
 
 # ==============================================
@@ -132,9 +138,10 @@ if st.session_state.jobs:
     st.markdown("")
 
     # [ZH] 岗位卡片 / [EN] Job cards
-    for job in jobs:
+    costs = st.session_state.cost_of_living
+    for index, job in enumerate(jobs):
         with st.container():
-            render_job_card(job, st.session_state.cost_of_living)
+            render_job_card(job, costs, index if len(costs) == len(jobs) else None)
 
     # [ZH] 简历建议 / [EN] Resume tips
     render_resume_tips(st.session_state.resume_tips)

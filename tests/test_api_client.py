@@ -15,6 +15,31 @@ import api_client
 
 
 class TestRunPipeline:
+    @pytest.mark.parametrize("failure, kind, attempts", [
+        ("timeout", "timeout", 1),
+        (500, "server_error", 1),
+        (403, "http_403", 1),
+        (429, "rate_limit", 3),
+    ])
+    def test_retry_policy(self, failure, kind, attempts, monkeypatch):
+        monkeypatch.setattr(api_client, "RETRY_DELAY", 0)
+        with patch("api_client.requests.request") as request:
+            if failure == "timeout":
+                request.side_effect = api_client.requests.Timeout()
+            else:
+                response = api_client.requests.Response()
+                response.status_code = failure
+                request.return_value = response
+            result = api_client._request_with_retry("POST", "http://test", {})
+        assert request.call_count == attempts
+        assert result["error_type"] == kind
+
+    @patch("api_client.requests.request")
+    def test_pipeline_timeout(self, request):
+        request.return_value.json.return_value = {}
+        api_client.run_pipeline("Boston", "AI", 1)
+        assert request.call_args.kwargs["timeout"] == 240
+
     @patch("api_client.requests.request")
     def test_successful_pipeline(self, mock_request):
         mock_response = MagicMock()
@@ -105,8 +130,16 @@ class TestGetInterviewFeedback:
         result = api_client.get_interview_feedback(
             question="Q?", answer="A.", job_title="", company=""
         )
-        assert result["status"] == "fallback"
-        assert "feedback" in result
+        assert result["status"] != "success"
+        assert result["score"] is None
+        assert "Agent 2" in result["feedback"]
+
+    @patch("api_client.requests.post")
+    def test_feedback_non_200(self, mock_post):
+        mock_post.return_value.status_code = 503
+        result = api_client.get_interview_feedback("Q?", "A.")
+        assert result["score"] is None
+        assert "Agent 2" in result["feedback"]
 
 
 class TestMockData:

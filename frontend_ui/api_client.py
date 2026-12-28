@@ -39,19 +39,16 @@ def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30,
             response.raise_for_status()
             return {"status": "success", "data": response.json()}
 
+        except requests.exceptions.Timeout:
+            last_error = "timeout"
+            break
+
         except requests.exceptions.ConnectionError:
             last_error = "connection_error"
             break
 
-        except requests.exceptions.Timeout:
-            last_error = "timeout"
-            if attempt < MAX_RETRIES:
-                time.sleep(RETRY_DELAY)
-                continue
-            break
-
         except requests.exceptions.HTTPError as e:
-            status_code = e.response.status_code if e.response else 0
+            status_code = e.response.status_code if e.response is not None else 0
             if status_code == 429:
                 last_error = "rate_limit"
                 if attempt < MAX_RETRIES:
@@ -59,9 +56,6 @@ def _request_with_retry(method: str, url: str, payload: dict, timeout: int = 30,
                     continue
             elif status_code >= 500:
                 last_error = "server_error"
-                if attempt < MAX_RETRIES:
-                    time.sleep(RETRY_DELAY)
-                    continue
             else:
                 last_error = f"http_{status_code}"
             break
@@ -108,7 +102,7 @@ def run_pipeline(location: str, keywords: str, num_results: int, resume_text: st
             "num_results": num_results,
             "resume_text": resume_text,
         },
-        timeout=180,
+        timeout=240,
         headers={"X-API-Key": API_KEY} if API_KEY else None,
     )
 
@@ -159,22 +153,19 @@ def get_interview_feedback(question: str, answer: str, job_title: str = "", comp
         )
         if response.status_code == 200:
             data = response.json()
-            return {
-                "status": "success",
-                "feedback": data.get("feedback", ""),
-                "score": data.get("score", 0),
-            }
+            if data.get("score") is not None:
+                return {
+                    "status": "success",
+                    "feedback": data.get("feedback", ""),
+                    "score": data["score"],
+                }
     except Exception:
         pass
 
-    # [ZH] 服务不可达时回退到通用反馈 / [EN] Fall back to generic feedback if unreachable
     return {
-        "status": "fallback",
-        "feedback": (
-            "Great answer! Think about how you could add a specific example "
-            "with measurable results to make it even stronger."
-        ),
-        "score": 7,
+        "status": "error",
+        "feedback": "Your answer wasn't graded. Agent 2 may be offline. Check it and send your answer again.",
+        "score": None,
     }
 
 
