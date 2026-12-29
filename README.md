@@ -12,7 +12,7 @@ AI-powered job search and interview preparation platform built with an **Agent-t
 
 ```
 Frontend (Streamlit)
-    │
+    ├──► Agent 2 (Answer feedback)
     ▼
 Module D (LangGraph Orchestrator)
     │
@@ -36,15 +36,15 @@ Module D orchestrates the full pipeline: **Agent 1** runs first, then **Module A
 ### Features
 
 - **Job Search** — Real-time web search with structured extraction (title, company, salary, skills, apply link)
-- **Interview Prep** — 3 tailored questions per job (Technical / Behavioral / Role-Specific) with rationale
+- **Interview Prep** — 3 tailored questions per job (Technical / Behavioral / Role-Specific) with rationale; a job is skipped if generation fails
 - **Resume Tips** — Vector similarity search against curated tips database
 - **Resume Upload** — PDF/TXT parsing for personalized question generation
 - **Caching** — 10-min TTL cache on Agent 1 to save API quota on repeated searches
 - **Cost of Living** — Agent B evaluates salary affordability per city (Comfortable / Moderate / Tight)
 - **AI Interview Coach** — Submit answers and receive LLM-generated feedback with a 1-10 score
-- **Demo Mode** — Frontend falls back to mock data when backends are unavailable
-- **Production Ready** — CORS, API key auth, rate limiting, structured logging with request IDs
-- **Linode Deployment** — See `docs/DEPLOY_LINODE.md` for HTTPS deployment with Caddy
+- **Demo Mode** — The frontend shows sample data when it can't connect to Module D; grading answers still needs Agent 2
+- **Orchestrator** — Module D handles CORS, logs request IDs, and rate-limits pipeline calls. To enable pipeline authentication, set the same nonempty `API_KEY` in Module D and the frontend.
+- **Linode Deployment** — See the [deployment guide](docs/DEPLOY_LINODE.md) for HTTPS deployment with Caddy
 
 ### Quick Start
 
@@ -67,7 +67,14 @@ Module D orchestrates the full pipeline: **Agent 1** runs first, then **Module A
    pip install -r agent1_scout/requirements.txt
    pip install -r agent2_questions/requirements.txt
    pip install -r module_d_langgraph/requirements.txt
-   pip install sentence-transformers chromadb langchain langchain-huggingface langchain-chroma
+   pip install -r agent_b_cost/requirements.txt
+   pip install -r module_a_vectordb/requirements.txt
+   ```
+
+   To run the [tests](tests/README.md) from the repository root:
+   ```bash
+   pip install pytest pytest-asyncio
+   pytest tests/ -v
    ```
 
 3. Build the vector database (first time only):
@@ -77,7 +84,7 @@ Module D orchestrates the full pipeline: **Agent 1** runs first, then **Module A
    cd ..
    ```
 
-4. (Windows + Python 3.14 only) Fix aiohttp DNS issue:
+4. On Windows with Python 3.14, uninstall `aiodns` only if it's installed and aiohttp has DNS issues.
    ```bash
    pip uninstall aiodns -y
    ```
@@ -138,6 +145,7 @@ curl -X POST http://localhost:8080/api/v1/scout \
 |--------|----------|-------------|
 | POST | `/api/v1/prep_json` | Generate interview questions (JSON body) |
 | POST | `/api/v1/prep` | Generate interview questions (multipart form) |
+| POST | `/api/v1/feedback` | Send `question` and `answer` as JSON to get `score` and `feedback` |
 | GET | `/health` | Health check |
 
 #### Agent B — Cost of Living
@@ -156,12 +164,12 @@ curl -X POST http://localhost:8080/api/v1/scout \
 #### Module D — Orchestrator
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/v1/run_pipeline` | Run full pipeline (jobs + tips + questions) |
+| POST | `/api/v1/run_pipeline` | Returns jobs, resume tips, interview questions, `cost_of_living`, and nonfatal `errors` |
 | GET | `/health` | Health check |
 
 ### Tech Stack
 
-- **LLM**: Google Gemini (gemini-3-flash-preview / gemini-2.5-flash)
+- **LLM**: Google Gemini (`gemini-2.5-flash` by default). Set `GEMINI_MODEL` to use a different model.
 - **Search**: SerpAPI
 - **Orchestration**: LangGraph StateGraph
 - **Vector DB**: ChromaDB + SentenceTransformers (all-MiniLM-L6-v2)
@@ -222,7 +230,7 @@ AAI 5025 Group Project
 
 ```
 前端 (Streamlit)
-    │
+    ├──► Agent 2（答题反馈）
     ▼
 Module D (LangGraph 编排器)
     │
@@ -246,12 +254,15 @@ Module D 编排完整流水线：**Agent 1** 先执行搜索，随后 **Module A
 ### 功能特性
 
 - **岗位搜索** — 实时网络搜索 + 结构化提取（职位、公司、薪资、技能、申请链接）
-- **面试准备** — 每个岗位生成 3 道定制面试题（技术 / 行为 / 岗位相关），附推荐理由
+- **面试准备** — 每个岗位生成 3 道定制面试题（技术 / 行为 / 岗位相关），附推荐理由；生成失败的岗位会跳过
 - **简历建议** — 基于向量相似度匹配的简历优化建议
 - **简历上传** — 支持 PDF/TXT 解析，用于个性化面试题生成
 - **缓存机制** — Agent 1 内置 10 分钟 TTL 缓存，节省 API 配额
 - **生活成本** — Agent B 评估各城市薪资负担能力（舒适 / 适中 / 紧张）
-- **演示模式** — 后端不可用时自动切换到演示数据
+- **AI 面试教练** — 提交回答，由模型点评并打 1–10 分
+- **演示模式** — 前端连不上 Module D 时显示演示数据；答题评分仍需 Agent 2
+- **编排器** — Module D 处理 CORS、记录请求 ID，并对流水线请求限流。要启用流水线鉴权，请为 Module D 和前端设置相同的非空环境变量 `API_KEY`。
+- **Linode 部署** — 用 Caddy 部署 HTTPS，详见 [部署指南](docs/DEPLOY_LINODE.md)。
 
 ### 快速开始
 
@@ -274,7 +285,14 @@ Module D 编排完整流水线：**Agent 1** 先执行搜索，随后 **Module A
    pip install -r agent1_scout/requirements.txt
    pip install -r agent2_questions/requirements.txt
    pip install -r module_d_langgraph/requirements.txt
-   pip install sentence-transformers chromadb langchain langchain-huggingface langchain-chroma
+   pip install -r agent_b_cost/requirements.txt
+   pip install -r module_a_vectordb/requirements.txt
+   ```
+
+   在仓库根目录运行[测试](tests/README.md)：
+   ```bash
+   pip install pytest pytest-asyncio
+   pytest tests/ -v
    ```
 
 3. 首次运行需构建向量数据库：
@@ -284,7 +302,7 @@ Module D 编排完整流水线：**Agent 1** 先执行搜索，随后 **Module A
    cd ..
    ```
 
-4. （仅 Windows + Python 3.14）修复 aiohttp DNS 问题：
+4. 仅当 Windows + Python 3.14 下已安装 `aiodns` 且 aiohttp 出现 DNS 问题时，才卸载它。
    ```bash
    pip uninstall aiodns -y
    ```
@@ -345,6 +363,7 @@ curl -X POST http://localhost:8080/api/v1/scout \
 |------|------|------|
 | POST | `/api/v1/prep_json` | 生成面试题（JSON 格式）|
 | POST | `/api/v1/prep` | 生成面试题（表单上传）|
+| POST | `/api/v1/feedback` | JSON 必填 `question` 和 `answer`，返回 `score` 和 `feedback` |
 | GET | `/health` | 健康检查 |
 
 #### Agent B — 生活成本
@@ -363,12 +382,12 @@ curl -X POST http://localhost:8080/api/v1/scout \
 #### Module D — 编排器
 | 方法 | 接口 | 说明 |
 |------|------|------|
-| POST | `/api/v1/run_pipeline` | 运行完整流水线（岗位 + 建议 + 面试题）|
+| POST | `/api/v1/run_pipeline` | 返回岗位、简历建议、面试题、生活成本 `cost_of_living` 和非致命错误 `errors` |
 | GET | `/health` | 健康检查 |
 
 ### 技术栈
 
-- **大语言模型**：Google Gemini（gemini-3-flash-preview / gemini-2.5-flash）
+- **大语言模型**：Google Gemini（默认 `gemini-2.5-flash`，可用环境变量 `GEMINI_MODEL` 更改）
 - **搜索引擎**：SerpAPI
 - **编排框架**：LangGraph StateGraph
 - **向量数据库**：ChromaDB + SentenceTransformers（all-MiniLM-L6-v2）

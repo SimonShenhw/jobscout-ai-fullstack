@@ -14,7 +14,7 @@ AI-powered job search agent that discovers real-time job listings and structures
 User Request (keywords + location)
     │
     ▼
-SerpAPI — Real-time Google Jobs search
+SerpAPI — Google web search
     │
     ▼
 Gemini LLM — Structured extraction (job title, company, salary, skills, link)
@@ -25,8 +25,8 @@ JSON Response — Clean, validated job data
 
 ### Features
 
-- **Real-time Search** — SerpAPI integration for live Google Jobs results
-- **LLM Structuring** — Gemini 3 Flash extracts and normalizes job data into a strict schema
+- **Real-time Search** — Agent 1 searches Google by keyword and location and reads the organic results
+- **LLM Structuring** — Gemini extracts and normalizes job data into a strict schema
 - **Salary Extraction** — Automatically detects salary info from snippets ($40/hr, $80k-$100k), or returns "Not Specified"
 - **Skill Inference** — If core skills are missing from the listing, the LLM infers 2-3 relevant skills from the job title
 - **TTL Caching** — 10-minute cache (max 50 entries) for instant repeat searches, saving API quota
@@ -81,7 +81,7 @@ Response:
 
 #### Run Locally
 
-1. Create a `.env` file:
+1. Create `.env` in the repository root, then run the commands below from `agent1_scout/`:
    ```
    GOOGLE_API_KEY=your_google_api_key
    SERPAPI_API_KEY=your_serpapi_key
@@ -92,7 +92,7 @@ Response:
    pip install -r requirements.txt
    ```
 
-3. (Windows + Python 3.14 only) Fix aiohttp DNS issue:
+3. On Windows with Python 3.14, uninstall `aiodns` only if it's installed and aiohttp has DNS issues.
    ```bash
    pip uninstall aiodns -y
    ```
@@ -111,14 +111,16 @@ Response:
 
 #### Run with Docker
 
+For standalone Docker Compose, put `.env` in `agent1_scout/` and run this command there.
+
 ```bash
 docker-compose up --build
 ```
 
 ### Tech Stack
 
-- **LLM**: Google Gemini (gemini-3-flash-preview)
-- **Search**: SerpAPI (Google Jobs)
+- **LLM**: Google Gemini (`gemini-2.5-flash` by default). Set `GEMINI_MODEL` to use a different model.
+- **Search**: SerpAPI (Google Search)
 - **Framework**: FastAPI + Uvicorn
 - **Caching**: cachetools (TTLCache)
 - **Validation**: Pydantic v2
@@ -161,7 +163,7 @@ Agent 1's output feeds directly into Agent 2 and Agent B for downstream processi
 用户请求（关键词 + 地区）
     │
     ▼
-SerpAPI — 实时 Google Jobs 搜索
+SerpAPI — Google 网页搜索
     │
     ▼
 Gemini LLM — 结构化提取（职位、公司、薪资、技能、链接）
@@ -172,8 +174,8 @@ JSON 响应 — 干净、经过验证的岗位数据
 
 ### 功能特性
 
-- **实时搜索** — 集成 SerpAPI 获取实时 Google Jobs 结果
-- **LLM 结构化** — Gemini 3 Flash 将原始数据提取并规范化为严格的 JSON 模式
+- **实时搜索** — 用岗位关键词和地区搜索 Google，读取自然搜索结果
+- **LLM 结构化** — Gemini 将原始数据提取并规范化为严格的 JSON 模式
 - **薪资提取** — 自动从摘要中检测薪资信息（$40/hr、$80k-$100k），无信息时返回 "Not Specified"
 - **技能推断** — 岗位信息中缺少核心技能时，LLM 根据职位名称推断 2-3 个相关技能
 - **TTL 缓存** — 10 分钟缓存（最多 50 条），重复搜索秒回，节省 API 配额
@@ -228,7 +230,7 @@ JSON 响应 — 干净、经过验证的岗位数据
 
 #### 本地运行
 
-1. 创建 `.env` 文件：
+1. 在仓库根目录创建 `.env`，然后进入 `agent1_scout/` 执行后续命令：
    ```
    GOOGLE_API_KEY=你的_google_api_key
    SERPAPI_API_KEY=你的_serpapi_key
@@ -239,7 +241,7 @@ JSON 响应 — 干净、经过验证的岗位数据
    pip install -r requirements.txt
    ```
 
-3. （仅 Windows + Python 3.14）修复 aiohttp DNS 问题：
+3. 仅当 Windows + Python 3.14 下已安装 `aiodns` 且 aiohttp 出现 DNS 问题时，才卸载它。
    ```bash
    pip uninstall aiodns -y
    ```
@@ -258,14 +260,16 @@ JSON 响应 — 干净、经过验证的岗位数据
 
 #### Docker 运行
 
+单独用 Docker Compose 部署时，把 `.env` 放在 `agent1_scout/`，在该目录运行以下命令。
+
 ```bash
 docker-compose up --build
 ```
 
 ### 技术栈
 
-- **大语言模型**：Google Gemini（gemini-3-flash-preview）
-- **搜索引擎**：SerpAPI（Google Jobs）
+- **大语言模型**：Google Gemini（默认 `gemini-2.5-flash`，可用环境变量 `GEMINI_MODEL` 更改）
+- **搜索引擎**：SerpAPI（Google 网页搜索）
 - **后端框架**：FastAPI + Uvicorn
 - **缓存**：cachetools（TTLCache）
 - **数据验证**：Pydantic v2
